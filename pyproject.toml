@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "delta-gtep"
+version = "0.1.0"
+description = "Decision-focused learning prototype for GTEP"
+requires-python = ">=3.10"
+dependencies = [
+    "highspy>=1.8",
+    "numpy>=1.26,<2.4",
+    "pandapower~=3.4",
+    "pandas>=2.3,<2.4",
+    "pyomo>=6.8",
+    "torch>=2.11",
+]
+
+[tool.setuptools]
+package-dir = {"" = "python"}
+
+[tool.setuptools.packages.find]
+where = ["python"]

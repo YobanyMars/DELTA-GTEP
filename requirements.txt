@@ -1,0 +1,6 @@
+highspy>=1.8
+numpy>=1.26,<2.4
+pandapower~=3.4
+pandas>=2.3,<2.4
+pyomo>=6.8
+torch>=2.11
