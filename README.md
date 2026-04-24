@@ -90,6 +90,22 @@ Run several consecutive seeds and report aggregate mean/std metrics:
 python -m delta_gtep.compare_experiments --config configs/compare_ieee14.json --seed-count 5
 ```
 
+Write the final payload to a JSON file:
+
+```bash
+python -m delta_gtep.compare_experiments \
+  --config configs/compare_ieee14.json \
+  --json-out outputs/ieee14_summary.json
+```
+
+Write the terminal-style report table to a text file:
+
+```bash
+python -m delta_gtep.compare_experiments \
+  --config configs/compare_ieee14.json \
+  --table-out outputs/ieee14_report.txt
+```
+
 When multiple seeds are requested, seeds run in parallel and each completed seed
 prints immediately. Use `--seed-workers N` to control parallelism; `0` chooses
 an automatic worker count.
@@ -127,4 +143,3 @@ the older train-mean initialization.
 ## Project Notes
 
 - `docs/METHOD.md`: Chinese method description for the course project
-- `docs/TODO.md`: remaining work and recommended next steps

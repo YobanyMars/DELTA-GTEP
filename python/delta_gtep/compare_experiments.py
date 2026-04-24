@@ -76,6 +76,8 @@ DEFAULT_CONFIG = {
     "es_learning_rate": 0.10,
     "solver": None,
     "json": False,
+    "json_out": None,
+    "table_out": None,
 }
 
 
@@ -125,6 +127,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--es-learning-rate", type=float)
     parser.add_argument("--solver")
     parser.add_argument("--json", action=argparse.BooleanOptionalAction)
+    parser.add_argument("--json-out", type=Path)
+    parser.add_argument("--table-out", type=Path)
     return parser.parse_args(remaining_args)
 
 
@@ -715,91 +719,136 @@ def _finite_or_none(value: float) -> float | None:
     return None
 
 
+def _write_json_payload(payload: dict[str, object], path: Path | str | None) -> None:
+    if path is None:
+        return
+    output_path = Path(path)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(
+        json.dumps(payload, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+
+
+def _write_text_report(report: str, path: Path | str | None) -> None:
+    if path is None:
+        return
+    output_path = Path(path)
+    output_path.parent.mkdir(parents=True, exist_ok=True)
+    output_path.write_text(report, encoding="utf-8")
+
+
 def main() -> None:
     args = parse_args()
     if args.seed_count > 1 and not args.json:
         _validate_args(args)
         worker_count = _seed_worker_count(args)
-        print(f"DICE-GTEP experiment comparison ({args.case})")
-        print(
-            f"  train/validation/test: "
-            f"{args.train_size}/{args.validation_size}/{args.test_size}"
+        header = _render_multi_seed_header(
+            case=args.case,
+            train_size=args.train_size,
+            validation_size=args.validation_size,
+            test_size=args.test_size,
+            seed_start=args.seed,
+            seed_count=args.seed_count,
+            seed_workers=worker_count,
         )
-        print(f"  seeds: {args.seed}..{args.seed + args.seed_count - 1}")
-        print(f"  seed workers: {worker_count}")
-        print("")
+        print(header, end="")
         payload = _run_multi_seed_parallel(args, print_each=True)
-        _print_aggregate_payload(payload)
+        _write_json_payload(payload, args.json_out)
+        aggregate_text = _render_aggregate_payload(payload)
+        print(aggregate_text, end="")
+        _write_text_report(_render_multi_seed_payload(payload), args.table_out)
         return
 
     payload = run_comparison(args)
+    _write_json_payload(payload, args.json_out)
 
     if args.json:
         print(json.dumps(payload, indent=2, sort_keys=True))
+        _write_text_report(_render_payload_text(payload), args.table_out)
         return
 
     if payload["seed_count"] > 1:
-        _print_multi_seed_payload(payload)
+        report = _render_payload_text(payload)
+        print(report, end="")
+        _write_text_report(report, args.table_out)
         return
 
-    _print_single_seed_payload(payload)
+    report = _render_payload_text(payload)
+    print(report, end="")
+    _write_text_report(report, args.table_out)
 
 
 def _print_single_seed_payload(payload: dict[str, object], *, title: str | None = None) -> None:
+    print(_render_single_seed_payload(payload, title=title), end="")
+
+
+def _print_multi_seed_payload(payload: dict[str, object]) -> None:
+    print(_render_multi_seed_payload(payload), end="")
+
+
+def _print_aggregate_payload(payload: dict[str, object]) -> None:
+    print(_render_aggregate_payload(payload), end="")
+
+
+def _render_single_seed_payload(payload: dict[str, object], *, title: str | None = None) -> str:
     if title is None:
         title = f"DICE-GTEP experiment comparison ({payload['case']})"
-    print(title)
-    print(
-        f"  train/validation/test: "
-        f"{payload['train_size']}/{payload['validation_size']}/{payload['test_size']}"
-    )
-    print(f"  seed: {payload['seed']}")
-    print("")
-    print(
-        f"{'method':<28} {'mean_cost':>14} {'mean_regret':>14} "
-        f"{'max_regret':>14} {'decision_mse':>14}"
-    )
-    print("-" * 88)
+    lines = [
+        title,
+        (
+            f"  train/validation/test: "
+            f"{payload['train_size']}/{payload['validation_size']}/{payload['test_size']}"
+        ),
+        f"  seed: {payload['seed']}",
+        "",
+        (
+            f"{'method':<28} {'mean_cost':>14} {'mean_regret':>14} "
+            f"{'max_regret':>14} {'decision_mse':>14}"
+        ),
+        "-" * 88,
+    ]
     for row in payload["methods"]:
-        print(
+        lines.append(
             f"{row['name']:<28} "
             f"{row['mean_true_cost']:>14,.2f} "
             f"{row['mean_regret']:>14,.2f} "
             f"{row['max_regret']:>14,.2f} "
             f"{row['mean_decision_mse']:>14.6f}"
         )
+    return "\n".join(lines) + "\n"
 
 
-def _print_multi_seed_payload(payload: dict[str, object]) -> None:
-    print(f"DICE-GTEP experiment comparison ({payload['case']})")
-    print(
-        f"  train/validation/test: "
-        f"{payload['train_size']}/{payload['validation_size']}/{payload['test_size']}"
+def _render_multi_seed_header(
+    *,
+    case: str,
+    train_size: int,
+    validation_size: int,
+    test_size: int,
+    seed_start: int,
+    seed_count: int,
+    seed_workers: int,
+) -> str:
+    return (
+        f"DICE-GTEP experiment comparison ({case})\n"
+        f"  train/validation/test: {train_size}/{validation_size}/{test_size}\n"
+        f"  seeds: {seed_start}..{seed_start + seed_count - 1}\n"
+        f"  seed workers: {seed_workers}\n\n"
     )
-    print(f"  seeds: {payload['seed_start']}..{payload['seed_start'] + payload['seed_count'] - 1}")
-    print(f"  seed workers: {payload['seed_workers']}")
-    print("")
-
-    for run in payload["runs"]:
-        _print_single_seed_payload(
-            run,
-            title=f"Seed {run['seed']} result",
-        )
-        print("")
-
-    _print_aggregate_payload(payload)
 
 
-def _print_aggregate_payload(payload: dict[str, object]) -> None:
-    print("Aggregate over seeds")
-    print(
-        f"{'method':<28} {'cost_mean':>12} {'cost_std':>12} "
-        f"{'regret_mean':>12} {'regret_std':>12} "
-        f"{'max_regret':>12} {'mse_mean':>12}"
-    )
-    print("-" * 108)
+def _render_aggregate_payload(payload: dict[str, object]) -> str:
+    lines = [
+        "Aggregate over seeds",
+        (
+            f"{'method':<28} {'cost_mean':>12} {'cost_std':>12} "
+            f"{'regret_mean':>12} {'regret_std':>12} "
+            f"{'max_regret':>12} {'mse_mean':>12}"
+        ),
+        "-" * 108,
+    ]
     for row in payload["aggregate_methods"]:
-        print(
+        lines.append(
             f"{row['name']:<28} "
             f"{row['mean_true_cost_mean']:>12,.2f} "
             f"{row['mean_true_cost_std']:>12,.2f} "
@@ -808,6 +857,32 @@ def _print_aggregate_payload(payload: dict[str, object]) -> None:
             f"{row['max_regret_mean']:>12,.2f} "
             f"{row['mean_decision_mse_mean']:>12.6f}"
         )
+    return "\n".join(lines) + "\n"
+
+
+def _render_multi_seed_payload(payload: dict[str, object]) -> str:
+    parts = [
+        _render_multi_seed_header(
+            case=payload["case"],
+            train_size=payload["train_size"],
+            validation_size=payload["validation_size"],
+            test_size=payload["test_size"],
+            seed_start=payload["seed_start"],
+            seed_count=payload["seed_count"],
+            seed_workers=payload["seed_workers"],
+        )
+    ]
+    for run in payload["runs"]:
+        parts.append(_render_single_seed_payload(run, title=f"Seed {run['seed']} result"))
+        parts.append("\n")
+    parts.append(_render_aggregate_payload(payload))
+    return "".join(parts)
+
+
+def _render_payload_text(payload: dict[str, object]) -> str:
+    if payload["seed_count"] > 1:
+        return _render_multi_seed_payload(payload)
+    return _render_single_seed_payload(payload)
 
 
 if __name__ == "__main__":

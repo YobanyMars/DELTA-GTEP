@@ -320,6 +320,26 @@ python -m delta_gtep.compare_experiments \
   --json
 ```
 
+如果想把最终 payload 自动保存为 JSON 文件，可以使用：
+
+```bash
+python -m delta_gtep.compare_experiments \
+  --config configs/compare_ieee14.json \
+  --json-out outputs/ieee14_summary.json
+```
+
+如果同时指定 `--json` 和 `--json-out`，程序会既打印到终端，也写入文件。
+
+如果想把终端中的表格报告保存为文本文件，可以使用：
+
+```bash
+python -m delta_gtep.compare_experiments \
+  --config configs/compare_ieee14.json \
+  --table-out outputs/ieee14_report.txt
+```
+
+该文本文件会保存与终端输出同风格的结果表；当 `seed_count > 1` 时，也会包含每个 seed 的结果和最终汇总表。
+
 如果想降低单个随机种子的偶然性，可以指定连续运行多个 seed：
 
 ```bash
